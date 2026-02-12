@@ -3,29 +3,30 @@
  * PPT Copilot - 主应用入口
  * =============================================================================
  * 
- * 📍 Agent 多智能体协作流程控制器
+ * 📍 Agent 多智能体协作流程控制器 — 意图驱动的动态规划架构
  * 
  * 本文件负责:
  * 1. 管理 FileAnalystAgent 文件解析流程
- * 2. 管理主 Agent SOP 三阶段执行状态
+ * 2. 管理 Agent 意图驱动的动态执行状态
  * 3. 处理 SSE 流式响应
  * 4. 协调各阶段组件的渲染
  * 
- * Agent 协作架构 (延迟解析模式):
+ * Agent 协作架构 (意图驱动模式):
  * ┌─────────────────────────────────────────────────────────────────────────┐
  * │ 用户点击"开始生成"                                                      │
  * │   ↓                                                                     │
  * │ [如果有文件] FileAnalystAgent: 文件解析专家                             │
  * │   └─→ 生成 Context Packet (核心洞察、关键数据、故事线建议)              │
  * │         ↓                                                               │
- * │ Phase 0: 任务规划 (PlanningAgent)                                       │
- * │   └─→ 分析意图，制定执行计划                                            │
+ * │ Phase 0: 意图识别 (identify_intent) — 永远最先执行                      │
+ * │   └─→ 分析用户需求，判定输入场景 (A/B/C)                               │
  * │         ↓                                                               │
- * │ Phase 1: 意图识别与场景判定 (phase1_classify)                           │
+ * │ Phase 1: 任务规划 (PlanningAgent) — 基于意图结果动态决策                │
+ * │   └─→ 制定执行路径 (可跳过某些阶段)                                    │
+ * │         ↓                                                               │
+ * │ Phase 2: 故事线构思 (design_storyline) — 按计划执行                     │
  * │   ↓                                                                     │
- * │ Phase 2: 心路历程与故事线梳理 (phase2_storyline)                        │
- * │   ↓                                                                     │
- * │ Phase 3: 大纲生成 (phase3_generate)                                     │
+ * │ Phase 3: 大纲生成 (generate_outline) — 按计划执行                       │
  * │   ↓                                                                     │
  * │ Final: 完整大纲输出                                                     │
  * └─────────────────────────────────────────────────────────────────────────┘
@@ -52,14 +53,17 @@ import {
 // ============================================================================
 
 /**
- * Agent SOP 三阶段配置
- * 对应后端 SOPExecutor 的三个工具方法
+ * Agent 阶段配置 — 与后端 AgentOrchestrator 的 phase 编号一一对应
+ * Phase 0: 意图识别 (identify_intent) — 永远最先执行
+ * Phase 1: 任务规划 (PlanningAgent) — 基于意图结果动态决策
+ * Phase 2: 故事线构思 (design_storyline) — 按计划执行
+ * Phase 3: 大纲生成 (generate_outline) — 按计划执行
  */
 const PHASE_CONFIG: PhaseConfig[] = [
-  { id: 0, name: '任务规划', Icon: Brain },        // PlanningAgent
-  { id: 1, name: '意图识别', Icon: ScanSearch },   // phase1_classify
-  { id: 2, name: '故事线构思', Icon: Route },       // phase2_storyline
-  { id: 3, name: '大纲生成', Icon: FileText },      // phase3_generate
+  { id: 0, name: '意图识别', Icon: ScanSearch },   // identify_intent — 永远最先
+  { id: 1, name: '任务规划', Icon: Brain },         // PlanningAgent — 基于意图动态决策
+  { id: 2, name: '故事线构思', Icon: Route },       // design_storyline
+  { id: 3, name: '大纲生成', Icon: FileText },      // generate_outline
 ]
 
 // ============================================================================
@@ -345,7 +349,7 @@ export default function App() {
         ) : (
           // 阶段结果展示
           <div className="p-6 space-y-4 max-w-3xl mx-auto w-full pb-20">
-            {/* Phase 0: 任务规划 */}
+            {/* Phase 0: 意图识别 — 永远最先展示 */}
             {phases[0].status !== 'pending' && (
               <PhaseCard 
                 phase={0} 
@@ -356,15 +360,15 @@ export default function App() {
                 {phases[0].status === 'running' ? (
                    <div className="text-sm text-[var(--color-text-3)] animate-pulse flex items-center gap-2 p-2">
                      <Loader2 className="w-4 h-4 animate-spin" />
-                     正在分析任务需求，规划执行路径...
+                     正在分析用户需求，识别输入场景...
                    </div>
                 ) : (
-                   phases[0].data && <PlanningContent data={phases[0].data} />
+                   phases[0].data && <Phase1Content data={phases[0].data} />
                 )}
               </PhaseCard>
             )}
 
-            {/* Phase 1: 意图识别 */}
+            {/* Phase 1: 任务规划 — 基于意图结果动态决策 */}
             {phases[1].status !== 'pending' && (
               <PhaseCard 
                 phase={1} 
@@ -372,7 +376,14 @@ export default function App() {
                 state={phases[1]} 
                 isActive={currentPhase === 1}
               >
-                {phases[1].data && <Phase1Content data={phases[1].data} />}
+                {phases[1].status === 'running' ? (
+                   <div className="text-sm text-[var(--color-text-3)] animate-pulse flex items-center gap-2 p-2">
+                     <Loader2 className="w-4 h-4 animate-spin" />
+                     基于意图分析，制定执行策略...
+                   </div>
+                ) : (
+                   phases[1].data && <PlanningContent data={phases[1].data} />
+                )}
               </PhaseCard>
             )}
             

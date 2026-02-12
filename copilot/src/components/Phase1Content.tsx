@@ -3,8 +3,8 @@
  * Phase1Content - 意图识别与场景判定结果展示
  * =============================================================================
  * 
- * 📍 对应 Agent 阶段: Phase 1 - 意图识别与场景判定 (Classification)
- * 📍 Agent 工具: phase1_classify
+ * 📍 对应 Agent 阶段: Phase 0 - 意图识别 (identify_intent) — 永远最先执行
+ * 📍 Agent 工具: identify_intent (SkillLibrary)
  * 
  * 功能说明:
  * - 展示 Agent 对用户输入的场景判定结果
