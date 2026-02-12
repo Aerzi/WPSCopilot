@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'SF Mono', 'Consolas', monospace;
+  
+  /* 白色主背景 */
+  --color-bg: #ffffff;
+  --color-bg-2: #f8f9fc;
+  --color-bg-3: #f1f3f9;
+  --color-card: #ffffff;
+  
+  /* AI 点缀色 - 粉紫渐变 */
+  --color-pink: #ff4eb2;
+  --color-purple: #7c3aed;
+  --color-violet: #8b5cf6;
+  --color-primary: #7c3aed;
+  --color-accent: #ec4899;
+  
+  /* 功能色 */
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
+  
+  /* 文字与边框 */
+  --color-text: #1a1a2e;
+  --color-text-2: #4b5563;
+  --color-text-3: #9ca3af;
+  --color-border: #e5e7eb;
+  --color-border-light: #f3f4f6;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-display);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--color-bg-2); }
+  ::-webkit-scrollbar-thumb { 
+    background: var(--color-border);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-text-3);
+  }
+}
+
+/* AI 渐变按钮 */
+.ai-btn {
+  background: linear-gradient(135deg, var(--color-pink) 0%, var(--color-purple) 100%);
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25);
+}
+
+.ai-btn:hover {
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.35);
+  transform: translateY(-1px);
+}
+
+/* AI 渐变文字 */
+.ai-gradient {
+  background: linear-gradient(135deg, var(--color-pink), var(--color-purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* 卡片阴影 */
+.card-shadow {
+  box-shadow: 
+    0 1px 3px rgba(0,0,0,0.04),
+    0 4px 12px rgba(0,0,0,0.03);
+}
+
+.card-shadow-hover:hover {
+  box-shadow: 
+    0 2px 8px rgba(0,0,0,0.06),
+    0 8px 24px rgba(0,0,0,0.06);
+}
+
+/* AI 光晕效果 */
+.ai-glow {
+  position: relative;
+}
+
+.ai-glow::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--color-pink), var(--color-purple));
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: -1;
+}
+
+.ai-glow:hover::before {
+  opacity: 0.1;
+}
+
+/* 点缀装饰 */
+.ai-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-pink), var(--color-purple));
+}
+
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
