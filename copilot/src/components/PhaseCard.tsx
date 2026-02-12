@@ -18,8 +18,8 @@ import { Check, Loader2 } from 'lucide-react'
 import type { PhaseState, PhaseConfig } from '../types'
 
 interface PhaseCardProps {
-  /** 阶段编号 (1/2/3) */
-  phase: number
+  /** 阶段编号（保留兼容，不在 UI 中显示） */
+  phase?: number
   /** 阶段配置 */
   config: PhaseConfig
   /** 阶段状态 */
@@ -37,31 +37,27 @@ interface PhaseCardProps {
  * - complete: 绿色边框和背景
  * - running: 主色调边框和背景
  * - pending: 灰色边框
+ * 
+ * 使用图标而非数字编号，避免"固定链条"的印象
  */
-export function PhaseCard({ phase, config, state, isActive, children }: PhaseCardProps) {
+export function PhaseCard({ config, state, isActive, children }: PhaseCardProps) {
   return (
     <div className={`bg-white rounded-xl border overflow-hidden card-shadow animate-[fadeIn_0.3s] ${
       state.status === 'complete' ? 'border-[var(--color-success)]/30' :
       isActive ? 'border-[var(--color-primary)]/30' : 'border-[var(--color-border)]'
     }`}>
-      {/* ========== 卡片头部 ========== */}
+      {/* ========== 卡片头部 - 使用图标代替数字 ========== */}
       <div className={`flex items-center gap-2 px-4 py-3 border-b ${
         state.status === 'complete' ? 'bg-[var(--color-success)]/5 border-[var(--color-success)]/10' :
         isActive ? 'bg-[var(--color-primary)]/5 border-[var(--color-primary)]/10' : 'bg-[var(--color-bg-2)] border-[var(--color-border)]'
       }`}>
-        {/* 阶段编号/完成勾选 */}
-        <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium ${
+        {/* 阶段图标/完成勾选 */}
+        <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
           state.status === 'complete' ? 'bg-[var(--color-success)] text-white' :
           isActive ? 'bg-[var(--color-primary)] text-white' : 'bg-[var(--color-border)] text-[var(--color-text-3)]'
         }`}>
-          {state.status === 'complete' ? <Check className="w-3 h-3" /> : phase}
+          {state.status === 'complete' ? <Check className="w-3 h-3" /> : <config.Icon className="w-3 h-3" />}
         </div>
-        
-        {/* 阶段图标 */}
-        <config.Icon className={`w-4 h-4 ${
-          state.status === 'complete' ? 'text-[var(--color-success)]' :
-          isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-3)]'
-        }`} />
         
         {/* 阶段名称 */}
         <span className={`text-sm font-medium ${

@@ -60,9 +60,9 @@ class APIAgent:
         """执行任务编排流程"""
         async for event in self.orchestrator.run(topic, file_context):
             yield PhaseEvent(
-                type=event["type"],
-                phase=event["phase"],
-                phase_name=event["phase_name"],
+                type=event.get("type", "error"),
+                phase=event.get("phase", 0),
+                phase_name=event.get("phase_name", ""),
                 data=event.get("data", {})
             )
 

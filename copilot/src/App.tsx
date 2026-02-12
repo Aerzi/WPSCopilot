@@ -33,7 +33,7 @@
  * =============================================================================
  */
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { ScanSearch, Route, FileText, Brain, Loader2 } from 'lucide-react'
 import type { PhaseEvent, PhaseState, PhaseConfig, UploadedFile, FileAnalysisResult as FileAnalysisResultType } from './types'
 import {
@@ -95,6 +95,40 @@ export default function App() {
   // ========== FileAnalystAgent 相关状态 ==========
   const [files, setFiles] = useState<UploadedFile[]>([])
   const [isAnalyzingFile, setIsAnalyzingFile] = useState(false)
+
+  // ========== 侧边栏拖拽调整宽度 ==========
+  const [sidebarWidth, setSidebarWidth] = useState(360)
+  const isResizing = useRef(false)
+  const MIN_SIDEBAR_WIDTH = 280
+  const MAX_SIDEBAR_WIDTH = 600
+
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    isResizing.current = true
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }, [])
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isResizing.current) return
+      const newWidth = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, e.clientX))
+      setSidebarWidth(newWidth)
+    }
+    const handleMouseUp = () => {
+      if (isResizing.current) {
+        isResizing.current = false
+        document.body.style.cursor = ''
+        document.body.style.userSelect = ''
+      }
+    }
+    document.addEventListener('mousemove', handleMouseMove)
+    document.addEventListener('mouseup', handleMouseUp)
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [])
 
   // ========== 自动滚动到底部 ==========
   useEffect(() => {
@@ -278,23 +312,33 @@ export default function App() {
 
   // ========== 渲染 ==========
   return (
-    <div className="h-screen grid grid-cols-[320px_1fr] bg-[var(--color-bg)]">
-      {/* ========== 侧边栏 ========== */}
-      <Sidebar
-        topic={topic}
-        onTopicChange={setTopic}
-        onGenerate={generate}
-        loading={loading}
-        phases={phases}
-        currentPhase={currentPhase}
-        phaseConfig={PHASE_CONFIG}
-        files={files}
-        onFilesChange={setFiles}
-        isAnalyzingFile={isAnalyzingFile}
-      />
+    <div className="h-screen flex bg-[var(--color-bg)]">
+      {/* ========== 侧边栏（可拖拽宽度） ========== */}
+      <div style={{ width: sidebarWidth, minWidth: MIN_SIDEBAR_WIDTH, maxWidth: MAX_SIDEBAR_WIDTH }} className="flex-shrink-0">
+        <Sidebar
+          topic={topic}
+          onTopicChange={setTopic}
+          onGenerate={generate}
+          loading={loading}
+          phases={phases}
+          currentPhase={currentPhase}
+          phaseConfig={PHASE_CONFIG}
+          files={files}
+          onFilesChange={setFiles}
+          isAnalyzingFile={isAnalyzingFile}
+        />
+      </div>
+
+      {/* ========== 拖拽手柄 ========== */}
+      <div
+        onMouseDown={handleMouseDown}
+        className="w-1 flex-shrink-0 cursor-col-resize hover:bg-[var(--color-primary)]/30 active:bg-[var(--color-primary)]/50 transition-colors relative group"
+      >
+        <div className="absolute inset-y-0 -left-1 -right-1 group-hover:bg-[var(--color-primary)]/10" />
+      </div>
 
       {/* ========== 主内容区域 ========== */}
-      <main ref={contentRef} className="flex flex-col overflow-auto bg-[var(--color-bg-2)]">
+      <main ref={contentRef} className="flex-1 flex flex-col overflow-auto bg-[var(--color-bg-2)] min-w-0">
         {!hasStarted ? (
           // 空状态 - 引导用户开始
           <EmptyState phaseConfig={PHASE_CONFIG} />

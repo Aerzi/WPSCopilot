@@ -3,7 +3,7 @@
 import asyncio
 import json
 import re
-from typing import List, Dict, Any, Optional
+from typing import Optional
 
 from agent.llm import LLMClient
 from agent.tools import SkillLibrary, FileAnalystAgent
@@ -112,9 +112,10 @@ class AgentOrchestrator:
             "data": {"description": "分析需求，制定执行策略"}
         }
         
-        await asyncio.sleep(0.5) # 模拟思考时间
+        await asyncio.sleep(0.3)
         
-        plan_result = self.planner.create_plan(user_input, file_context)
+        # 使用 to_thread 避免同步 LLM 调用阻塞事件循环
+        plan_result = await asyncio.to_thread(self.planner.create_plan, user_input, file_context)
         
         yield {
             "type": "phase_complete",
@@ -161,7 +162,7 @@ class AgentOrchestrator:
             
             await asyncio.sleep(0.2)
             
-            # 执行技能
+            # 执行技能 (使用 to_thread 避免阻塞事件循环)
             try:
                 if skill_name == "identify_intent":
                     # 融合 strategy_hint
@@ -170,19 +171,19 @@ class AgentOrchestrator:
                         handover = self.file_analyst.generate_handover_context(context['file_context'], user_input)
                         enhanced_input = f"{enhanced_input}\n\n{handover}"
                     
-                    result = self.skills.identify_intent(enhanced_input)
+                    result = await asyncio.to_thread(self.skills.identify_intent, enhanced_input)
                     context["scene_info"] = result
-                    yield {"type": "phase_complete", "phase": phase_id, "data": result}
+                    yield {"type": "phase_complete", "phase": phase_id, "phase_name": phase_name, "data": result}
                     
                 elif skill_name == "design_storyline":
-                    result = self.skills.design_storyline(user_input, context["scene_info"])
+                    result = await asyncio.to_thread(self.skills.design_storyline, user_input, context["scene_info"])
                     context["storyline"] = result
-                    yield {"type": "phase_complete", "phase": phase_id, "data": result}
+                    yield {"type": "phase_complete", "phase": phase_id, "phase_name": phase_name, "data": result}
                     
                 elif skill_name == "generate_outline":
-                    result = self.skills.generate_outline(user_input, context["scene_info"], context["storyline"])
-                    yield {"type": "phase_complete", "phase": phase_id, "data": {"outline": result}}
-                    yield {"type": "done", "phase": phase_id, "data": {"outline": result}}
+                    result = await asyncio.to_thread(self.skills.generate_outline, user_input, context["scene_info"], context["storyline"])
+                    yield {"type": "phase_complete", "phase": phase_id, "phase_name": phase_name, "data": {"outline": result}}
+                    yield {"type": "done", "phase": phase_id, "phase_name": phase_name, "data": {"outline": result}}
                     
             except Exception as e:
                 yield {
