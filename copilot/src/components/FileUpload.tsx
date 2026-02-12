@@ -60,14 +60,35 @@ function formatFileSize(bytes: number): string {
 }
 
 /**
- * 读取文件内容为文本
+ * 读取文件内容
+ * - 文本文件: readAsText
+ * - 二进制文件 (PDF/Doc/PPT): readAsDataURL (Base64)
  */
-async function readFileAsText(file: File): Promise<string> {
+async function readFileContent(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = (e) => resolve(e.target?.result as string)
+    
+    // 判断是否为纯文本文件
+    const isText = file.type === 'text/plain' || 
+                   file.type === 'text/markdown' || 
+                   file.name.endsWith('.txt') || 
+                   file.name.endsWith('.md')
+
+    reader.onload = (e) => {
+        let content = e.target?.result as string;
+        // 如果是 base64，去掉前缀
+        if (!isText && content.includes('base64,')) {
+            content = content.split('base64,')[1];
+        }
+        resolve(content)
+    }
     reader.onerror = reject
-    reader.readAsText(file)
+
+    if (isText) {
+      reader.readAsText(file)
+    } else {
+      reader.readAsDataURL(file)
+    }
   })
 }
 
@@ -122,7 +143,7 @@ export function FileUpload({ files, onFilesChange, disabled, isAnalyzing, compac
 
       // 读取文件内容（仅读取，不解析）
       try {
-        const content = await readFileAsText(file)
+        const content = await readFileContent(file)
         uploadedFile.content = content
         uploadedFile.status = 'ready' // ready 表示已读取，等待解析
       } catch {

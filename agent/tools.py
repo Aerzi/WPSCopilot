@@ -37,6 +37,63 @@ class FileAnalystAgent:
     
     def __init__(self, llm_client):
         self.llm = llm_client
+        
+    def _extract_text(self, content: str, file_name: str) -> str:
+        """从内容中提取文本，支持纯文本和 Base64 编码的二进制文件"""
+        import base64
+        
+        # 1. 尝试判断是否为 Base64
+        try:
+            # 如果包含 header，去掉
+            if "base64," in content:
+                content = content.split("base64,")[1]
+            
+            # 尝试解码，如果失败则说明是纯文本
+            # 只有当内容看起来像 Base64 时才尝试解码
+            # 简单的启发式：不包含空格，且长度是 4 的倍数 (大致)
+            if ' ' not in content[:100]: 
+                decoded_bytes = base64.b64decode(content, validate=True)
+                
+                # 2. 根据文件名后缀尝试解析
+                ext = file_name.split('.')[-1].lower() if '.' in file_name else ''
+                
+                if ext == 'pdf':
+                    # 尝试导入 PyMuPDF
+                    try:
+                        import fitz
+                        with fitz.open(stream=decoded_bytes, filetype="pdf") as doc:
+                            text = ""
+                            for page in doc:
+                                text += page.get_text()
+                            return text
+                    except ImportError:
+                        return "[系统提示] 服务器未安装 PDF 解析库 (PyMuPDF)，无法解析 PDF 内容。请上传 Markdown 或 TXT 文件。"
+                    except Exception as e:
+                        return f"[系统提示] PDF 解析失败: {str(e)}"
+                
+                elif ext in ['doc', 'docx']:
+                    # 尝试导入 python-docx
+                    try:
+                        import io
+                        from docx import Document
+                        doc = Document(io.BytesIO(decoded_bytes))
+                        return "\n".join([para.text for para in doc.paragraphs])
+                    except ImportError:
+                         return "[系统提示] 服务器未安装 Word 解析库 (python-docx)，无法解析 Word 内容。请上传 Markdown 或 TXT 文件。"
+                    except Exception as e:
+                        return f"[系统提示] Word 解析失败: {str(e)}"
+
+                # 尝试直接解码为 UTF-8 (对于文本文件)
+                try:
+                    return decoded_bytes.decode('utf-8')
+                except UnicodeDecodeError:
+                    return "[系统提示] 无法解码文件内容，可能为不支持的二进制格式。"
+            else:
+                 return content # 含有空格，认为是普通文本
+                
+        except Exception:
+            # 不是 Base64，假设是纯文本
+            return content
     
     def analyze(self, file_content: str, user_intent: str, file_name: str = "") -> dict:
         """
@@ -50,13 +107,16 @@ class FileAnalystAgent:
         Returns:
             Context Packet - 传递给主大纲 Agent 的结构化简报
         """
+        # 预处理文件内容
+        extracted_text = self._extract_text(file_content, file_name)
+        
         prompt = f"""你是一位专业的文档分析专家 (File Analyst)。你的任务是为 PPT 策划师提炼文件核心内容。
 
 ## 用户上传的文件
 文件名: {file_name or "未知文件"}
 
 ### 文件内容
-{file_content[:15000]}  # 限制长度避免超出 token
+{extracted_text[:15000]}  # 限制长度避免超出 token
 
 ## 用户意图
 {user_intent}
@@ -200,16 +260,16 @@ class FileAnalystAgent:
         return "\n".join(context_lines)
 
 
-class SOPExecutor:
-    """SOP 执行器 - 按阶段执行 PPT 大纲生成"""
+class SkillLibrary:
+    """Agent 能力库 - 提供原子化的 PPT 生成能力"""
     
     def __init__(self, llm_client):
         self.llm = llm_client
     
-    # ========== 阶段一：意图识别与场景判定 ==========
+    # ========== Skill: 意图识别 (Identify Intent) ==========
     
-    def phase1_classify(self, user_input: str) -> dict:
-        """阶段一：判定输入类型"""
+    def identify_intent(self, user_input: str) -> dict:
+        """识别用户意图和场景"""
         prompt = f"""你是一位 PPT 演示顾问。请分析以下用户输入，判定其属于哪种场景：
 
 ## 用户输入
@@ -245,7 +305,6 @@ class SOPExecutor:
             except:
                 pass
         
-        # 兜底
         return {
             "scene": "A",
             "scene_name": "模糊输入",
@@ -254,10 +313,10 @@ class SOPExecutor:
             "key_elements": []
         }
     
-    # ========== 阶段二：心路历程与故事线梳理 ==========
+    # ========== Skill: 故事线设计 (Design Storyline) ==========
     
-    def phase2_storyline(self, user_input: str, scene_info: dict) -> dict:
-        """阶段二：构思故事线"""
+    def design_storyline(self, user_input: str, scene_info: dict) -> dict:
+        """设计演讲者心路历程和情绪曲线"""
         scene = scene_info.get("scene", "A")
         strategy = scene_info.get("strategy", "脑暴模式")
         
@@ -339,10 +398,10 @@ class SOPExecutor:
             "core_hook": ""
         }
     
-    # ========== 阶段三：大纲生成 ==========
+    # ========== Skill: 大纲生成 (Generate Outline) ==========
     
-    def phase3_generate(self, user_input: str, scene_info: dict, storyline: dict) -> dict:
-        """阶段三：生成结构化大纲"""
+    def generate_outline(self, user_input: str, scene_info: dict, storyline: dict) -> dict:
+        """生成结构化大纲"""
         scene = scene_info.get("scene", "A")
         
         # 根据场景调整策略

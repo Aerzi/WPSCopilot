@@ -18,6 +18,9 @@
  * │ [如果有文件] FileAnalystAgent: 文件解析专家                             │
  * │   └─→ 生成 Context Packet (核心洞察、关键数据、故事线建议)              │
  * │         ↓                                                               │
+ * │ Phase 0: 任务规划 (PlanningAgent)                                       │
+ * │   └─→ 分析意图，制定执行计划                                            │
+ * │         ↓                                                               │
  * │ Phase 1: 意图识别与场景判定 (phase1_classify)                           │
  * │   ↓                                                                     │
  * │ Phase 2: 心路历程与故事线梳理 (phase2_storyline)                        │
@@ -31,7 +34,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react'
-import { ScanSearch, Route, FileText } from 'lucide-react'
+import { ScanSearch, Route, FileText, Brain, Loader2 } from 'lucide-react'
 import type { PhaseEvent, PhaseState, PhaseConfig, UploadedFile, FileAnalysisResult as FileAnalysisResultType } from './types'
 import {
   Sidebar,
@@ -40,6 +43,7 @@ import {
   Phase1Content,
   Phase2Content,
   Phase3Content,
+  PlanningContent,
   FinalResult,
 } from './components'
 
@@ -52,6 +56,7 @@ import {
  * 对应后端 SOPExecutor 的三个工具方法
  */
 const PHASE_CONFIG: PhaseConfig[] = [
+  { id: 0, name: '任务规划', Icon: Brain },        // PlanningAgent
   { id: 1, name: '意图识别', Icon: ScanSearch },   // phase1_classify
   { id: 2, name: '故事线构思', Icon: Route },       // phase2_storyline
   { id: 3, name: '大纲生成', Icon: FileText },      // phase3_generate
@@ -78,11 +83,12 @@ export default function App() {
   const [topic, setTopic] = useState('')
   const [loading, setLoading] = useState(false)
   const [phases, setPhases] = useState<Record<number, PhaseState>>({
+    0: { status: 'pending', data: null },
     1: { status: 'pending', data: null },
     2: { status: 'pending', data: null },
     3: { status: 'pending', data: null },
   })
-  const [currentPhase, setCurrentPhase] = useState(0)
+  const [currentPhase, setCurrentPhase] = useState(-1) // -1 表示未开始
   const [finalOutline, setFinalOutline] = useState<Record<string, unknown> | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   
@@ -101,6 +107,7 @@ export default function App() {
   // ========== 重置状态 ==========
   const resetState = () => {
     setPhases({
+      0: { status: 'pending', data: null },
       1: { status: 'pending', data: null },
       2: { status: 'pending', data: null },
       3: { status: 'pending', data: null },
@@ -161,7 +168,7 @@ export default function App() {
    * 3. 通过 SSE 接收 Agent 三阶段的实时进度
    */
   const generate = async () => {
-    if (!topic.trim() || loading) return
+    if ((!topic.trim() && files.length === 0) || loading) return
     setLoading(true)
     resetState()
 
@@ -190,22 +197,29 @@ export default function App() {
       const decoder = new TextDecoder()
       let buffer = ''
 
+      if (!reader) throw new Error('Response body is null')
+
       // 读取 SSE 流
-      while (reader) {
+      while (true) {
         const { done, value } = await reader.read()
         if (done) break
         
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
+        // 保留最后一个可能不完整的行
         buffer = lines.pop() || ''
 
         // 解析 SSE 事件
         for (const line of lines) {
           if (line.startsWith('data: ')) {
             try {
-              const ev = JSON.parse(line.slice(6)) as PhaseEvent
+              const jsonStr = line.slice(6)
+              if (!jsonStr.trim()) continue
+              const ev = JSON.parse(jsonStr) as PhaseEvent
               handlePhaseEvent(ev)
-            } catch { /* ignore parse errors */ }
+            } catch (e) { 
+              console.warn('SSE parse error:', e, line)
+            }
           }
         }
       }
@@ -232,7 +246,7 @@ export default function App() {
         setCurrentPhase(ev.phase)
         setPhases(prev => ({ 
           ...prev, 
-          [ev.phase]: { status: 'running', data: null } 
+          [ev.phase]: { status: 'running', data: ev.data } // 保留初始 data (如 description)
         }))
         break
         
@@ -244,8 +258,10 @@ export default function App() {
         break
         
       case 'done':
-        setFinalOutline(ev.data.outline as Record<string, unknown>)
-        setCurrentPhase(0)
+        if (ev.data && ev.data.outline) {
+          setFinalOutline(ev.data.outline as Record<string, unknown>)
+        }
+        setCurrentPhase(-1) // 完成所有阶段
         break
         
       case 'error':
@@ -284,12 +300,31 @@ export default function App() {
           <EmptyState phaseConfig={PHASE_CONFIG} />
         ) : (
           // 阶段结果展示
-          <div className="p-6 space-y-4 max-w-3xl mx-auto w-full">
+          <div className="p-6 space-y-4 max-w-3xl mx-auto w-full pb-20">
+            {/* Phase 0: 任务规划 */}
+            {phases[0].status !== 'pending' && (
+              <PhaseCard 
+                phase={0} 
+                config={PHASE_CONFIG[0]} 
+                state={phases[0]} 
+                isActive={currentPhase === 0}
+              >
+                {phases[0].status === 'running' ? (
+                   <div className="text-sm text-[var(--color-text-3)] animate-pulse flex items-center gap-2 p-2">
+                     <Loader2 className="w-4 h-4 animate-spin" />
+                     正在分析任务需求，规划执行路径...
+                   </div>
+                ) : (
+                   phases[0].data && <PlanningContent data={phases[0].data} />
+                )}
+              </PhaseCard>
+            )}
+
             {/* Phase 1: 意图识别 */}
             {phases[1].status !== 'pending' && (
               <PhaseCard 
                 phase={1} 
-                config={PHASE_CONFIG[0]} 
+                config={PHASE_CONFIG[1]} 
                 state={phases[1]} 
                 isActive={currentPhase === 1}
               >
@@ -301,7 +336,7 @@ export default function App() {
             {phases[2].status !== 'pending' && (
               <PhaseCard 
                 phase={2} 
-                config={PHASE_CONFIG[1]} 
+                config={PHASE_CONFIG[2]} 
                 state={phases[2]} 
                 isActive={currentPhase === 2}
               >
@@ -313,7 +348,7 @@ export default function App() {
             {phases[3].status !== 'pending' && (
               <PhaseCard 
                 phase={3} 
-                config={PHASE_CONFIG[2]} 
+                config={PHASE_CONFIG[3]} 
                 state={phases[3]} 
                 isActive={currentPhase === 3}
               >

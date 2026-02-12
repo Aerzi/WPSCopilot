@@ -32,6 +32,9 @@
 export { FileUpload } from './FileUpload'
 export { FileAnalysisResult } from './FileAnalysisResult'
 
+// PlanningAgent - 任务规划
+export { PlanningContent } from './PlanningContent'
+
 // Phase 1 - 意图识别与场景判定
 export { Phase1Content } from './Phase1Content'
 
