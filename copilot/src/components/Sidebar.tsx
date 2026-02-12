@@ -1,56 +1,36 @@
 /**
  * =============================================================================
- * Sidebar - 侧边栏组件 (融合输入模式)
+ * Sidebar - 侧边栏组件 (产物导向设计)
  * =============================================================================
  * 
- * 📍 用途: Agent 输入控制和流程状态展示
+ * 📍 设计理念: 输入区域为核心，进度展示轻量化
  * 
- * 功能说明:
- * - Logo 和品牌展示
- * - 统一输入区域 (类似 Kimi/ChatGPT)
- *   - 支持拖拽上传/粘贴文件
- *   - 文本输入与附件预览一体化
- * - Agent 执行状态追踪（图标模式，非固定链条）
- * 
- * 交互优化:
- * - 阶段以图标+名称展示，不使用数字编号
- * - 输入框支持自适应高度
- * - 发送按钮集成在输入框右下角
+ * 功能:
+ * - Logo 和品牌
+ * - 统一输入区域 (文本 + 文件)
+ * - 轻量进度指示（不逐步展开，仅显示当前状态）
  * 
  * =============================================================================
  */
 
 import { useRef, useEffect } from 'react'
-import { Sparkles, Check, Loader2, Paperclip, Send, X, FileSearch } from 'lucide-react'
+import { Sparkles, Loader2, Paperclip, Send, X, Check } from 'lucide-react'
 import { FileUpload } from './FileUpload'
 import type { PhaseState, PhaseConfig, UploadedFile } from '../types'
 
 interface SidebarProps {
-  /** 主题输入值 */
   topic: string
-  /** 主题变更回调 */
   onTopicChange: (value: string) => void
-  /** 生成按钮点击回调 */
   onGenerate: () => void
-  /** 是否正在加载 */
   loading: boolean
-  /** 各阶段状态 */
   phases: Record<number, PhaseState>
-  /** 当前执行阶段 */
   currentPhase: number
-  /** 阶段配置 */
   phaseConfig: PhaseConfig[]
-  /** 已上传的文件列表 */
   files: UploadedFile[]
-  /** 更新文件列表 */
   onFilesChange: (files: UploadedFile[]) => void
-  /** 是否正在解析文件 */
   isAnalyzingFile: boolean
 }
 
-/**
- * 侧边栏组件
- */
 export function Sidebar({
   topic,
   onTopicChange,
@@ -65,7 +45,6 @@ export function Sidebar({
 }: SidebarProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   
-  // 自动调整输入框高度
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'
@@ -73,29 +52,31 @@ export function Sidebar({
     }
   }, [topic])
 
-  // 处理文件移除
   const removeFile = (index: number) => {
-    const updated = files.filter((_, i) => i !== index)
-    onFilesChange(updated)
+    onFilesChange(files.filter((_, i) => i !== index))
   }
 
-  // 判断是否有文件附件
   const hasFile = files.length > 0
 
-  // 提交处理
   const handleSubmit = () => {
     if ((topic.trim() || hasFile) && !loading) {
       onGenerate()
     }
   }
 
-  // 键盘快捷键 (Enter 发送, Shift+Enter 换行)
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSubmit()
     }
   }
+
+  // 计算进度
+  const completedCount = Object.values(phases).filter(p => p.status === 'complete').length
+  const totalCount = Object.keys(phases).length
+  const hasStarted = Object.values(phases).some(p => p.status !== 'pending')
+  const allDone = completedCount === totalCount && hasStarted
+  const currentPhaseName = currentPhase >= 0 ? phaseConfig.find(p => p.id === currentPhase)?.name : null
 
   return (
     <aside className="flex flex-col border-r border-[var(--color-border)] bg-[var(--color-bg)] h-full overflow-hidden">
@@ -107,84 +88,41 @@ export function Sidebar({
           </div>
           <div>
             <div className="text-sm font-semibold text-[var(--color-text)]">PPT Copilot</div>
-            <div className="text-[10px] text-[var(--color-text-3)]">Goal-Driven Agent</div>
+            <div className="text-[10px] text-[var(--color-text-3)]">智能大纲生成</div>
           </div>
         </div>
       </div>
 
-      {/* ========== 滚动区域 (状态展示) ========== */}
+      {/* ========== 中间区域 ========== */}
       <div className="flex-1 p-4 overflow-auto min-h-0 custom-scrollbar">
-        {/* 执行流程状态 - 使用图标而非数字 */}
-        <div>
-          <label className="text-xs font-medium text-[var(--color-text-2)] mb-2 block px-1">
-            执行流程
-          </label>
-          <div className="space-y-1.5">
-            {/* 文件解析阶段 (仅在有文件时显示) */}
-            {hasFile && (
-              <div
-                className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-all border ${
-                  isAnalyzingFile ? 'bg-[var(--color-primary)]/5 border-[var(--color-primary)]/20' : 
-                  phases[1].status !== 'pending' ? 'bg-[var(--color-success)]/5 border-[var(--color-success)]/20' : 
-                  'bg-[var(--color-bg-2)] border-transparent'
-                }`}
-              >
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
-                  phases[1].status !== 'pending' ? 'bg-[var(--color-success)] text-white' :
-                  isAnalyzingFile ? 'bg-[var(--color-primary)] text-white' : 
-                  'bg-[var(--color-border)] text-[var(--color-text-3)]'
-                }`}>
-                  {phases[1].status !== 'pending' ? <Check className="w-3 h-3" /> : 
-                   isAnalyzingFile ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileSearch className="w-3 h-3" />}
-                </div>
-                <span className={`text-xs font-medium ${
-                  phases[1].status !== 'pending' ? 'text-[var(--color-success)]' :
-                  isAnalyzingFile ? 'text-[var(--color-primary)]' : 
-                  'text-[var(--color-text-3)]'
-                }`}>
-                  文件解析
-                </span>
-                {isAnalyzingFile && <Loader2 className="w-3 h-3 ml-auto text-[var(--color-primary)] animate-spin" />}
-              </div>
-            )}
+        {/* 轻量进度状态 — 只在生成时显示 */}
+        {hasStarted && (
+          <div className="mb-4">
+            {/* 进度条 */}
+            <div className="flex items-center gap-2 mb-2">
+              {loading ? (
+                <Loader2 className="w-3.5 h-3.5 text-[var(--color-primary)] animate-spin flex-shrink-0" />
+              ) : allDone ? (
+                <Check className="w-3.5 h-3.5 text-[var(--color-success)] flex-shrink-0" />
+              ) : null}
+              <span className={`text-xs font-medium ${allDone ? 'text-[var(--color-success)]' : 'text-[var(--color-text-2)]'}`}>
+                {loading 
+                  ? (isAnalyzingFile ? '解析文件中...' : currentPhaseName ? `${currentPhaseName}...` : '处理中...') 
+                  : allDone ? '大纲已生成' : '等待开始'}
+              </span>
+            </div>
 
-            {/* Agent 各阶段 - 使用图标代替数字 */}
-            {phaseConfig.map((phase) => {
-              const state = phases[phase.id]
-              const isActive = currentPhase === phase.id
-              const isCompleted = state.status === 'complete'
-              const PhaseIcon = phase.Icon
-              
-              return (
-                <div
-                  key={phase.id}
-                  className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-all border ${
-                    isCompleted ? 'bg-[var(--color-success)]/5 border-[var(--color-success)]/20' :
-                    isActive ? 'bg-[var(--color-primary)]/5 border-[var(--color-primary)]/20' : 
-                    'bg-[var(--color-bg-2)] border-transparent'
-                  }`}
-                >
-                  {/* 用图标代替数字 */}
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
-                    isCompleted ? 'bg-[var(--color-success)] text-white' :
-                    isActive ? 'bg-[var(--color-primary)] text-white' : 'bg-[var(--color-border)] text-[var(--color-text-3)]'
-                  }`}>
-                    {isCompleted ? <Check className="w-3 h-3" /> : <PhaseIcon className="w-3 h-3" />}
-                  </div>
-                  
-                  <span className={`text-xs font-medium ${
-                    isCompleted ? 'text-[var(--color-success)]' :
-                    isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-3)]'
-                  }`}>
-                    {phase.name}
-                  </span>
-                  
-                  {isActive && <Loader2 className="w-3 h-3 ml-auto text-[var(--color-primary)] animate-spin" />}
-                </div>
-              )
-            })}
+            {/* 进度条背景 */}
+            <div className="h-1 bg-[var(--color-border)] rounded-full overflow-hidden">
+              <div 
+                className={`h-full rounded-full transition-all duration-500 ease-out ${
+                  allDone ? 'bg-[var(--color-success)]' : 'bg-[var(--color-primary)]'
+                }`}
+                style={{ width: `${hasStarted ? Math.max((completedCount / totalCount) * 100, loading ? 10 : 0) : 0}%` }}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ========== 底部输入区域 ========== */}
@@ -193,8 +131,7 @@ export function Sidebar({
           relative bg-[var(--color-bg-2)] border transition-all rounded-2xl
           ${loading ? 'opacity-60 cursor-not-allowed border-[var(--color-border)]' : 'border-[var(--color-border)] hover:border-[var(--color-text-3)] focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)]'}
         `}>
-          
-          {/* 文件预览区域 */}
+          {/* 文件预览 */}
           {hasFile && (
             <div className="px-3 pt-2.5 pb-1 flex flex-wrap gap-1.5 max-h-[80px] overflow-y-auto custom-scrollbar">
               {files.map((file, i) => (
@@ -212,7 +149,7 @@ export function Sidebar({
             </div>
           )}
 
-          {/* 输入框主体 */}
+          {/* 输入框 */}
           <textarea
             ref={textareaRef}
             rows={1}
@@ -226,15 +163,12 @@ export function Sidebar({
 
           {/* 底部工具栏 */}
           <div className="flex items-center justify-between px-2 pb-2">
-            {/* 左侧：附件按钮（仅使用一个 FileUpload compact 模式） */}
             <FileUpload 
               files={files}
               onFilesChange={onFilesChange}
               disabled={loading}
               compact={true} 
             />
-
-            {/* 右侧：发送按钮 */}
             <button
               onClick={handleSubmit}
               disabled={(!topic.trim() && !hasFile) || loading}

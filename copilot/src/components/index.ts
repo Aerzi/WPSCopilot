@@ -3,51 +3,40 @@
  * PPT Copilot - 组件导出索引
  * =============================================================================
  * 
- * 组件按照 Agent 协作流程组织:
+ * 设计理念: 以交付物（PPT 大纲）为中心
  * 
- * 📍 FileAnalystAgent - 文件解析专家
+ * 📍 核心展示
+ *    - FinalResult: 最终 PPT 大纲（主角）
+ *    - AgentThinkingProcess: AI 思考过程（可折叠，辅助信息）
+ * 
+ * 📍 输入与控制
+ *    - Sidebar: 侧边栏（输入、文件上传、进度）
  *    - FileUpload: 文件上传入口
- *    - FileAnalysisResult: 解析结果展示 (Context Packet)
- * 
- * 📍 Phase 1 - 意图识别与场景判定
- *    - Phase1Content: 场景识别结果展示
- * 
- * 📍 Phase 2 - 心路历程与故事线梳理
- *    - Phase2Content: 故事线构思结果展示
- * 
- * 📍 Phase 3 - 大纲生成
- *    - Phase3Content: 大纲生成预览
- *    - FinalResult: 最终完整大纲展示
- * 
- * 📍 通用组件
- *    - PhaseCard: 阶段卡片容器
  *    - EmptyState: 空状态引导
- *    - Sidebar: 侧边栏（输入、文件上传、状态）
- *    - TextScroller: 文字滚动动画
+ * 
+ * 📍 阶段内容（在思考面板展开时使用）
+ *    - Phase1Content: 意图识别结果
+ *    - Phase2Content: 故事线构思结果
+ *    - Phase3Content: 大纲预览
+ *    - PlanningContent: 规划详情
  * 
  * =============================================================================
  */
 
-// FileAnalystAgent - 文件解析专家
+// 核心展示
+export { FinalResult } from './FinalResult'
+export { AgentThinkingProcess } from './AgentThinkingProcess'
+
+// 输入与控制
+export { Sidebar } from './Sidebar'
 export { FileUpload } from './FileUpload'
 export { FileAnalysisResult } from './FileAnalysisResult'
-
-// PlanningAgent - 任务规划
-export { PlanningContent } from './PlanningContent'
-
-// Phase 1 - 意图识别与场景判定
-export { Phase1Content } from './Phase1Content'
-
-// Phase 2 - 心路历程与故事线梳理
-export { Phase2Content } from './Phase2Content'
-
-// Phase 3 - 大纲生成
-export { Phase3Content } from './Phase3Content'
-export { FinalResult } from './FinalResult'
-
-// 通用组件
-export { PhaseCard } from './PhaseCard'
 export { EmptyState } from './EmptyState'
-export { Sidebar } from './Sidebar'
-export { TextScroller } from './TextScroller'
 
+// 阶段内容（详情展示）
+export { Phase1Content } from './Phase1Content'
+export { Phase2Content } from './Phase2Content'
+export { Phase3Content } from './Phase3Content'
+export { PlanningContent } from './PlanningContent'
+export { PhaseCard } from './PhaseCard'
+export { TextScroller } from './TextScroller'
